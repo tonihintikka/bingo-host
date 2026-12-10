@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Bingo Host – neon bingo caller & card printer</title>
+  <meta name="description" content="Browser-based bingo host: big neon number display, voice calls in English and Finnish, auto mode and printable bingo cards.">
+  <meta name="theme-color" content="#07060f">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <!-- Optional Google Fonts. The app falls back to system fonts when offline. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-view="host">
+  <!-- Animated glow behind everything; its colour follows the last called letter -->
+  <div class="bg-fx" aria-hidden="true"><i></i><i></i></div>
+
+  <!-- ============ HEADER ============ -->
+  <header class="app-header">
+    <div class="brand" aria-label="Bingo Host">
+      <span class="brand-letters" aria-hidden="true">
+        <b class="l-B">B</b><b class="l-I">I</b><b class="l-N">N</b><b class="l-G">G</b><b class="l-O">O</b>
+      </span>
+      <span class="brand-sub">HOST</span>
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="View">
+      <button class="tab" role="tab" id="tab-host" data-view="host" aria-selected="true" data-i18n="tabHost">Host</button>
+      <button class="tab" role="tab" id="tab-cards" data-view="cards" aria-selected="false" data-i18n="tabCards">Cards</button>
+    </nav>
+
+    <div class="header-tools">
+      <div class="seg" role="group" aria-label="Language" data-i18n-aria="language">
+        <button type="button" class="seg-btn" data-lang="en" aria-pressed="true">EN</button>
+        <button type="button" class="seg-btn" data-lang="fi" aria-pressed="false">FI</button>
+      </div>
+      <button class="icon-btn" id="btn-help" type="button" data-i18n-title="help" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ============ HOST VIEW ============ -->
+    <section id="view-host" class="view host" aria-label="Host">
+      <!-- Left: the big current call -->
+      <div class="panel stage" id="stage" data-letter="">
+        <div class="stage-stats">
+          <div class="stat"><span class="stat-num" id="stat-called">0</span><span class="stat-label" data-i18n="called">Called</span></div>
+          <div class="stat"><span class="stat-num" id="stat-left">75</span><span class="stat-label" data-i18n="remaining">Remaining</span></div>
+        </div>
+
+        <div class="stage-main">
+        <!-- Nerdy host: two aligned images, swapped while a call is being spoken -->
+        <figure class="host-char" id="host-char">
+          <div class="host-frame" id="host-frame">
+            <img id="host-img-closed" class="mouth-closed" width="512" height="512" alt="Nerdy bingo host wearing a TIETO cap" decoding="async">
+            <img id="host-img-open" class="mouth-open" width="512" height="512" alt="" aria-hidden="true" decoding="async">
+          </div>
+        </figure>
+        <div class="ball-wrap">
+          <div class="ripple" id="ripple" aria-hidden="true"></div>
+          <div class="ball idle" id="ball" aria-hidden="true">
+            <div class="ball-disc">
+              <span class="ball-letter" id="ball-letter">?</span>
+              <span class="ball-num" id="ball-num"></span>
+            </div>
+          </div>
+          <div class="burst" id="burst" aria-hidden="true"></div>
+        </div>
+        </div>
+
+        <!-- Spoken form of the call, e.g. "B, seven" -->
+        <div class="call-caption" id="call-caption" role="status" aria-live="polite" data-i18n="ready">Ready to play</div>
+        <div class="call-hint" id="call-hint" data-i18n="readyHint">Press Space or “Call next”</div>
+
+        <div class="prev" id="prev" aria-label="Previous calls"></div>
+      </div>
+
+      <!-- Right: board + history -->
+      <div class="right-col">
+        <div class="panel board-panel">
+          <div class="board" id="board" role="grid" aria-label="Board"></div>
+        </div>
+        <div class="panel history-panel">
+          <h2 class="panel-title"><span data-i18n="history">History</span><small id="history-count"></small></h2>
+          <ol class="history" id="history"></ol>
+          <p class="empty" id="history-empty" data-i18n="historyEmpty">No numbers called yet.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ CARDS VIEW ============ -->
+    <section id="view-cards" class="view cards-view" aria-label="Cards" hidden>
+      <div class="panel cards-toolbar">
+        <label class="field">
+          <span data-i18n="cardCount">Number of cards</span>
+          <span class="stepper">
+            <button type="button" id="count-minus" aria-label="−">−</button>
+            <input type="number" id="card-count" min="1" max="20" value="4" inputmode="numeric">
+            <button type="button" id="count-plus" aria-label="+">+</button>
+          </span>
+        </label>
+        <label class="field">
+          <span data-i18n="perPage">Cards per page</span>
+          <select id="per-page">
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="4">4</option>
+          </select>
+        </label>
+        <label class="check">
+          <input type="checkbox" id="chk-highlight" checked>
+          <span data-i18n="showCalled">Show called numbers</span>
+        </label>
+        <div class="toolbar-actions">
+          <button class="btn primary" id="btn-generate" type="button" data-i18n="generate">Generate cards</button>
+          <button class="btn" id="btn-print" type="button" data-i18n="print">Print</button>
+          <button class="btn ghost" id="btn-clear-cards" type="button" data-i18n="clearCards">Clear</button>
+        </div>
+      </div>
+      <p class="cards-tip" data-i18n="cardsTip">Printing tip: choose “A4”, margins “Default” and tick “Background graphics” off. Every card is unique.</p>
+      <p class="empty big" id="cards-empty" data-i18n="cardsEmpty">No cards yet — choose how many you need and press “Generate cards”.</p>
+      <div id="cards-out" class="cards-out" data-perpage="2"></div>
+    </section>
+  </main>
+
+  <!-- ============ CONTROL BAR ============ -->
+  <footer class="controlbar" id="controlbar">
+    <div class="autobar" id="autobar" style="--p:0">
+      <span class="autobar-fill"></span>
+    </div>
+    <div class="controls">
+      <button class="btn big primary" id="btn-next" type="button">
+        <span data-i18n="callNext">Call next</span><kbd>Space</kbd>
+      </button>
+
+      <div class="auto-group">
+        <button class="btn" id="btn-auto" type="button" aria-pressed="false">
+          <svg class="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+          <svg class="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+          <span id="auto-label" data-i18n="auto">Auto</span>
+        </button>
+        <label class="interval">
+          <input type="range" id="interval" min="3" max="15" step="1" value="6" aria-label="Interval">
+          <output id="interval-out">6 s</output>
+        </label>
+      </div>
+
+      <div class="tools">
+        <button class="icon-btn" id="btn-repeat" type="button" data-i18n-title="repeat" title="Repeat call (R)" aria-label="Repeat call">
+          <svg viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+        </button>
+        <button class="icon-btn toggle" id="btn-voice" type="button" aria-pressed="true" data-i18n-title="voice" title="Voice (V)" aria-label="Voice">
+          <svg viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path class="on" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/><path class="off" d="m22 9-6 6M16 9l6 6"/></svg>
+        </button>
+        <button class="icon-btn toggle" id="btn-sound" type="button" aria-pressed="true" data-i18n-title="sound" title="Sound effects (S)" aria-label="Sound effects">
+          <svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/><path class="off" d="M3 3l18 18"/></svg>
+        </button>
+        <button class="icon-btn" id="btn-fs" type="button" data-i18n-title="fullscreen" title="Fullscreen (F)" aria-label="Fullscreen">
+          <svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+        </button>
+        <button class="btn danger" id="btn-new" type="button">
+          <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          <span data-i18n="newGame">New game</span>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ============ DIALOGS & TOASTS ============ -->
+  <dialog id="dlg-confirm" class="dlg">
+    <form method="dialog">
+      <h3 data-i18n="confirmTitle">Start a new game?</h3>
+      <p data-i18n="confirmText">All called numbers will be cleared. Generated cards are kept.</p>
+      <div class="dlg-actions">
+        <button class="btn" value="cancel" data-i18n="cancel">Cancel</button>
+        <button class="btn danger" value="ok" id="confirm-ok" data-i18n="confirmOk">Yes, reset</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-help" class="dlg">
+    <form method="dialog">
+      <h3 data-i18n="shortcuts">Keyboard shortcuts</h3>
+      <dl class="keys">
+        <dt><kbd>Space</kbd> <kbd>Enter</kbd></dt><dd data-i18n="kNext">Call next number</dd>
+        <dt><kbd>A</kbd></dt><dd data-i18n="kAuto">Start / stop auto mode</dd>
+        <dt><kbd>+</kbd> <kbd>−</kbd></dt><dd data-i18n="kInterval">Auto interval ±1 s</dd>
+        <dt><kbd>R</kbd></dt><dd data-i18n="kRepeat">Repeat last call</dd>
+        <dt><kbd>V</kbd></dt><dd data-i18n="kVoice">Voice on / off</dd>
+        <dt><kbd>S</kbd></dt><dd data-i18n="kSound">Sound effects on / off</dd>
+        <dt><kbd>L</kbd></dt><dd data-i18n="kLang">Switch EN / FI</dd>
+        <dt><kbd>F</kbd></dt><dd data-i18n="kFs">Fullscreen</dd>
+        <dt><kbd>H</kbd> <kbd>C</kbd></dt><dd data-i18n="kViews">Host view / Cards view</dd>
+        <dt><kbd>N</kbd></dt><dd data-i18n="kNew">New game (asks to confirm)</dd>
+        <dt><kbd>?</kbd></dt><dd data-i18n="kHelp">Show this help</dd>
+      </dl>
+      <div class="dlg-actions"><button class="btn primary" value="close" data-i18n="close">Close</button></div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="assets/host-images.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
