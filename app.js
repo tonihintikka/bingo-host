@@ -243,13 +243,13 @@
   function setCharacter(c) {
     if (c !== 'host' && c !== 'hostess') return;
     state.character = c; save();
-    endWink();
+    clearWinkTimers();          // drop every pending wink / idle-wink timer from the previous character
     applyCharacter();
-    scheduleIdleWink();
+    scheduleIdleWink();         // only (re)starts the idle timer when the hostess is selected
   }
   const toggleCharacter = () => setCharacter(state.character === 'host' ? 'hostess' : 'host');
 
-  // --- Occasional wink (hostess only): 600–900 ms, after a call finishes or randomly every 15–30 s while idle ---
+  // --- Occasional wink (hostess only): 600–900 ms; ~10 % chance right after a call, otherwise randomly every 45–90 s while idle ---
   let winkEndTimer = null, idleWinkTimer = null;
   const isWinking = () => hostFrame.classList.contains('winking');
   function startWink(ms = 600 + Math.random() * 300) {
@@ -262,10 +262,20 @@
     clearTimeout(winkEndTimer);
     hostFrame.classList.remove('winking');
   }
+  /** Cancel all pending wink timers and end any wink in progress. */
+  function clearWinkTimers() {
+    clearTimeout(idleWinkTimer);
+    idleWinkTimer = null;
+    endWink();
+  }
   function scheduleIdleWink() {
     clearTimeout(idleWinkTimer);
+    idleWinkTimer = null;
     if (state.character !== 'hostess') return;
-    idleWinkTimer = setTimeout(() => { if (!speaking) startWink(); scheduleIdleWink(); }, 15000 + Math.random() * 15000);
+    idleWinkTimer = setTimeout(() => {
+      if (state.character === 'hostess' && !speaking) startWink();
+      scheduleIdleWink();
+    }, 45000 + Math.random() * 45000);          // 45–90 s
   }
   let mouthOpen = false, mouthTimer = null, talkToken = 0, watchdog = null;
 
@@ -372,7 +382,7 @@
     const wasSpeaking = speaking && hostFrame.classList.contains('talking');
     stopTalking(token);
     setSpeaking(false);
-    if (wasSpeaking && token !== undefined && Math.random() < 0.5) startWink();   // occasional wink right after a call
+    if (wasSpeaking && token !== undefined && state.character === 'hostess' && Math.random() < 0.1) startWink();   // rare wink right after a call
   }
 
   /* ---------- 6. Sound effects (WebAudio, created lazily after a user gesture) ---------- */

@@ -346,7 +346,7 @@ body[data-view="cards"] .toast { bottom: 24px; }
 }
 .host-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .host-frame .mouth-open { opacity: 0; }
-.host-frame.open .mouth-open { opacity: 1; }
+.host-frame.open .mouth-open:not(.wink) { opacity: 1; }   /* the winking pair is only shown while a wink is active */
 .host-frame.talking { animation: talkGlow .6s ease-in-out infinite alternate; }
 @keyframes talkGlow { to { box-shadow: 0 0 0 3px rgba(255,255,255,.1), 0 0 40px color-mix(in srgb, var(--glow) 85%, transparent), 0 0 110px color-mix(in srgb, var(--glow) 45%, transparent); } }
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
@@ -361,6 +361,7 @@ body[data-view="cards"] .toast { bottom: 24px; }
 /* ---------- 14. Character switch + hostess wink ---------- */
 .host-frame { cursor: pointer; }
 .host-frame .wink { opacity: 0; }
+.host-frame:not([data-character="hostess"]) .wink { opacity: 0 !important; visibility: hidden; }   /* never show hostess images while the host is selected */
 .host-frame.winking .wink.mouth-closed { opacity: 1; }
 .host-frame.open .wink.mouth-closed { opacity: 0; }
 .host-frame.winking.open .wink.mouth-open { opacity: 1; }

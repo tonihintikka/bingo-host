@@ -13,7 +13,7 @@ Call numbers with a big animated ball, let a talking character with a **TIETO** 
 - Board of all 1–75 numbers, colour‑coded per BINGO letter; called numbers light up, the latest one pulses
 - History list (newest first), the previous five calls as mini balls, called / remaining counters
 - **Talking characters**: choose the nerdy **host** or the classic “pubiruusu” **hostess**, both wearing a TIETO cap. The mouth moves while a call is spoken (driven by the speech events; falls back to a short mouth animation when voice is off or unavailable). Switch with the *Host / Hostess* (*Isäntä / Emäntä*) toggle under the portrait, or by clicking the portrait. The choice is saved.
-- **Occasional wink**: the hostess normally has both eyes open and winks now and then (for 0.6–0.9 s, sometimes right after a call, or randomly every 15–30 s while idle). While she winks, the mouth animation uses the winking images.
+- **Occasional wink**: the hostess normally has both eyes open and winks rarely (for 0.6–0.9 s; about a 10 % chance right after a call, otherwise randomly every 45–90 s while idle). While she winks, the mouth animation uses the winking images.
 - **Call next**, **Auto mode** with an interval slider (3–15 s) and a countdown bar, **Repeat call**, **New game** (with confirmation)
 - Fair draws: numbers are drawn without replacement using `crypto.getRandomValues` (unbiased rejection sampling)
 - Voice via the Web Speech API, three language modes (header toggle, or `L` to cycle **EN → FI → FI+SV**):
