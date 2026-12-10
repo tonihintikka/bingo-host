@@ -56,6 +56,7 @@
       allCalled: 'All 75 numbers have been called!', gameOver: 'All numbers called', noFiVoice: 'No Finnish voice found on this device – using the default voice.',
       noSvVoice: 'No Swedish voice found on this device – using the default voice.',
       kCharacter: 'Click the portrait to switch Host / Hostess',
+      phonetic: 'Phonetic letters', phoneticTitle: 'Speak letters as radio-alphabet words (e.g. “Golf, sixty-nine”)',
       character: 'Character', charHost: 'Host', charHostess: 'Hostess', switchCharacter: 'Click to switch character',
       hostessAlt: 'Pubiruusu bingo hostess wearing a TIETO cap',
       noSpeech: 'Speech is not supported in this browser.', newGameDone: 'New game started', cardsMade: 'cards generated', cardsCleared: 'Cards cleared',
@@ -81,6 +82,7 @@
       allCalled: 'Kaikki 75 numeroa on kutsuttu!', gameOver: 'Kaikki numerot kutsuttu', noFiVoice: 'Laitteelta ei löytynyt suomenkielistä ääntä – käytetään oletusääntä.',
       noSvVoice: 'Laitteelta ei löytynyt ruotsinkielistä ääntä – käytetään oletusääntä.',
       kCharacter: 'Vaihda isäntä / emäntä klikkaamalla muotokuvaa',
+      phonetic: 'Radioaakkoset', phoneticTitle: 'Sano kirjaimet radioaakkosina (esim. ”Gideon, kuusikymmentäyhdeksän”)',
       character: 'Hahmo', charHost: 'Isäntä', charHostess: 'Emäntä', switchCharacter: 'Vaihda hahmoa klikkaamalla',
       hostessAlt: 'Pubiruusu-bingoemäntä TIETO-lippalakki päässä',
       noSpeech: 'Selain ei tue puhesyntetisaattoria.', newGameDone: 'Uusi peli aloitettu', cardsMade: 'korttia luotu', cardsCleared: 'Kortit tyhjennetty',
@@ -94,6 +96,7 @@
 
   /* ---------- 3. State (persisted to localStorage) ---------- */
   const state = {
+    phonetic: true,    // radio-alphabet words for the letters (Bertta, Bravo, Bertil …)
     character: 'host', // portrait: 'host' (nerdy host) | 'hostess' (pubiruusu hostess)
     called: [],        // numbers in the order they were called
     lang: 'en',        // UI + voice language: 'en' | 'fi' | 'fisv'
@@ -115,6 +118,7 @@
       state.called = (Array.isArray(raw.called) ? raw.called : []).filter(n => Number.isInteger(n) && n >= 1 && n <= MAX_NUMBER && !seen.has(n) && seen.add(n));
       if (LANGS.includes(raw.lang)) state.lang = raw.lang;
       if (raw.character === 'host' || raw.character === 'hostess') state.character = raw.character;
+      if (typeof raw.phonetic === 'boolean') state.phonetic = raw.phonetic;
       if (typeof raw.voice === 'boolean') state.voice = raw.voice;
       if (typeof raw.sound === 'boolean') state.sound = raw.sound;
       if (Number.isFinite(raw.interval)) state.interval = clamp(Math.round(raw.interval), 3, 15);
@@ -167,9 +171,24 @@
   // How the letters are pronounced by a fi-FI voice
   const FI_LETTERS = { B: 'bee', I: 'ii', N: 'än', G: 'gee', O: 'oo' };
 
-  const fiCall = n => `${FI_LETTERS[letterOf(n)]}, ${fiNumber(n)}`;
-  const enCall = n => `${letterOf(n)}, ${enNumber(n)}`;
-  const svCall = n => `${SV_LETTERS[letterOf(n)]}, ${svNumber(n)}`;
+  // Radio-alphabet words (phonetic letters) per language
+  const PHONETIC = {
+    fi: { B: 'Bertta', I: 'Iivari', N: 'Niilo', G: 'Gideon', O: 'Otto' },
+    en: { B: 'Bravo', I: 'India', N: 'November', G: 'Golf', O: 'Oscar' },
+    sv: { B: 'Bertil', I: 'Ivar', N: 'Niklas', G: 'Gustav', O: 'Olle' }
+  };
+  /** The letter part of a call in a language: radio word when phonetic is on, otherwise the plain letter name. */
+  function letterWord(n, lang) {
+    const L = letterOf(n);
+    if (state.phonetic) return PHONETIC[lang][L];
+    return lang === 'fi' ? FI_LETTERS[L] : lang === 'sv' ? SV_LETTERS[L] : L;
+  }
+  /** Caption version: always shows the real BINGO letter when phonetic is off. */
+  const captionLetter = (n, lang) => state.phonetic ? PHONETIC[lang][letterOf(n)] : letterOf(n);
+
+  const fiCall = n => `${letterWord(n, 'fi')}, ${fiNumber(n)}`;
+  const enCall = n => `${letterWord(n, 'en')}, ${enNumber(n)}`;
+  const svCall = n => `${letterWord(n, 'sv')}, ${svNumber(n)}`;
   /** The list of utterances for one call in the current language mode: [{ text, tag }]. */
   function callSequence(n) {
     if (state.lang === 'fisv') return [
@@ -183,9 +202,8 @@
   const spokenText = n => callSequence(n).map(p => p.text).join(' ');
   /** Caption shown on screen: real letter + number word, e.g. "G, viisikymmentäkaksi"; bilingual: "B, kolmetoista · B, tretton". */
   const captionText = n => {
-    const L = letterOf(n);
-    if (state.lang === 'fisv') return `${L}, ${fiNumber(n)} · ${L}, ${svNumber(n)}`;
-    return `${L}, ${state.lang === 'fi' ? fiNumber(n) : enNumber(n)}`;
+    if (state.lang === 'fisv') return `${captionLetter(n, 'fi')}, ${fiNumber(n)} · ${captionLetter(n, 'sv')}, ${svNumber(n)}`;
+    return `${captionLetter(n, state.lang === 'fi' ? 'fi' : 'en')}, ${state.lang === 'fi' ? fiNumber(n) : enNumber(n)}`;
   };
 
   /* ---------- 5. Speech + talking host ---------- */
@@ -446,6 +464,7 @@
     $$('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
     $$('[data-i18n-aria]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
     $$('.seg-btn[data-lang]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === state.lang)));
+    $('#btn-phonetic').setAttribute('aria-pressed', String(state.phonetic));
     els.autoLabel.textContent = autoOn ? t('autoStop') : t('auto');
     document.title = uiLang() === 'fi' ? 'Bingo-juontaja – neon-bingokone ja korttien tulostus' : 'Bingo Host – neon bingo caller & card printer';
   }
@@ -727,6 +746,7 @@
   $('#btn-repeat').addEventListener('click', repeatCall);
   els.btnVoice.addEventListener('click', toggleVoice);
   els.btnSound.addEventListener('click', toggleSound);
+  $('#btn-phonetic').addEventListener('click', () => { state.phonetic = !state.phonetic; save(); applyI18n(); renderCurrent(false); });
   $('#btn-fs').addEventListener('click', toggleFullscreen);
   $('#btn-new').addEventListener('click', confirmReset);
   $('#confirm-ok').addEventListener('click', newGame);
@@ -776,5 +796,5 @@
   buildBoard();
   renderAll();
   // expose a tiny read-only hook for automated tests
-  window.__bingo = { state, fiNumber, enNumber, svNumber, spokenText, callSequence, isSpeaking: () => speaking, isWinking, startWink, endWink };
+  window.__bingo = { state, PHONETIC, fiNumber, enNumber, svNumber, spokenText, callSequence, isSpeaking: () => speaking, isWinking, startWink, endWink };
 })();

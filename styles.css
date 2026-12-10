@@ -395,3 +395,9 @@ body[data-view="cards"] .toast { bottom: 24px; }
   .cards-toolbar { padding-top: 10px; padding-bottom: 10px; }
   .cards-tip { display: none; }
 }
+
+/* Phonetic-letters toggle in the header */
+.phon-btn { border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06); color: var(--muted); border-radius: 999px; padding: .4em 1em; font-weight: 700; font-size: .85rem; white-space: nowrap; transition: .2s; }
+.phon-btn:hover { background: rgba(255,255,255,.13); }
+.phon-btn[aria-pressed="true"] { color: #07140e; background: #2cf59a; border-color: transparent; box-shadow: 0 0 14px rgba(44,245,154,.5); }
+@media (max-width: 760px) { .phon-btn { font-size: .75rem; padding: .35em .7em; } }

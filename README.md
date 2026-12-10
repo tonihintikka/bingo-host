@@ -20,6 +20,17 @@ Call numbers with a big animated ball, let a talking character with a **TIETO** 
   - **EN** – e.g. “G, fifty-two”
   - **FI** – proper Finnish number words, e.g. “gee, viisikymmentäkaksi”
   - **FI + SV** – the Finnish call, then *“Samma på svenska”*, then the Swedish call, e.g. “gee, viisikymmentäkaksi … Samma på svenska … ge, femtiotvå”. The caption under the ball shows both: `G, viisikymmentäkaksi · G, femtiotvå`. The Finnish UI is used in this mode.
+- **Phonetic letters / Radioaakkoset** (toggle in the header, **on by default**, saved): letters are spoken as radio-alphabet words, e.g. “Gideon, kuusikymmentäyhdeksän”. The caption under the ball shows the same text; the big ball still shows the letter and number.
+
+  | Letter | Finnish | English (NATO) | Swedish |
+  | --- | --- | --- | --- |
+  | B | Bertta | Bravo | Bertil |
+  | I | Iivari | India | Ivar |
+  | N | Niilo | November | Niklas |
+  | G | Gideon | Golf | Gustav |
+  | O | Otto | Oscar | Olle |
+
+  In FI + SV mode: “Gideon, kuusikymmentäyhdeksän”, then “Samma på svenska”, then “Gustav, sextionio”. Turn the toggle off to go back to plain letter names (“gee, …”).
 - Voices: the best matching `en-US` / `fi-FI` voice is picked; Swedish prefers a Finland-Swedish `sv-FI` voice, then `sv-SE`. With the hostess selected, a female-sounding voice (names containing e.g. *female*, *Satu*, *Alva*, *Klara*) is preferred when one exists. Speech only starts after your first click or key press.
 - The three-part FI + SV announcement is queued in order and never cut off by auto mode: the auto countdown only starts once the host has finished talking. **Repeat** replays the whole sequence.
 - Optional WebAudio chime (pitch depends on the letter)
