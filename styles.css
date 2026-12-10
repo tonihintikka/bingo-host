@@ -249,7 +249,7 @@ select option { background: #15112b; }
 .toolbar-actions { display: flex; gap: 10px; margin-left: auto; flex-wrap: wrap; }
 .cards-tip { color: var(--muted); font-size: .9rem; margin: 12px 4px 18px; }
 
-.cards-out { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 26px; }
+.cards-out { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; }   /* screen: 1 / 2 / 3 / 4 columns by breakpoint (see section 16) */
 .sheet { display: contents; }   /* on screen the "sheets" just flow as one grid */
 .card {
   --cardw: 320px; width: min(100%, var(--cardw)); background: #fff; color: #111; border-radius: 14px; padding: 4.5cqw;
@@ -257,7 +257,7 @@ select option { background: #15112b; }
 }
 .card-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 3.6cqw; font-weight: 600; color: #555; padding: 0 2px 2cqw; }
 .card-head b { color: #111; font-size: 1.25em; }
-.card-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1.2cqw; }
+.card-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1.2cqw; }
 .card-grid .h, .card-grid .c { display: grid; place-items: center; aspect-ratio: 1; }
 .card-grid .h { aspect-ratio: auto; padding: 1.2cqw 0; font: 400 12cqw/1 var(--font-display); color: var(--c); border-bottom: 3px solid var(--c); }
 .card-grid .c { font: 700 8.5cqw/1 var(--font-ui); font-variant-numeric: tabular-nums; border: 2px solid #222; border-radius: 6px; background: #fff; }
@@ -368,7 +368,8 @@ body[data-view="cards"] .toast { bottom: 24px; }
 .char-switch .seg-btn { font-size: .78rem; padding: .3em .9em; }
 
 /* Card slot: the grid cell; it is the size container so the card's type scales with the card width */
-.card-slot { container-type: inline-size; width: min(100%, var(--cardw, 320px)); justify-self: center; min-width: 0; }
+.card-slot { container-type: inline-size; }   /* size container for cqw on screen AND in print */
+@media screen { .card-slot { width: 100%; min-width: 0; } }   /* screen: the slot fills its grid column, so the card does too */
 .card-slot > .card { width: 100%; }
 
 /* ---------- 15. Cards view: compact controls on small screens so a whole card fits in the viewport ---------- */
@@ -381,9 +382,15 @@ body[data-view="cards"] .toast { bottom: 24px; }
   .cards-tip { display: none; }
   .cards-out { gap: 18px; }
 }
-/* Short laptop screens: shrink the on-screen cards so two rows fit in the viewport (screen only, print sizes are in mm below) */
-@media screen and (min-width: 761px) and (max-height: 860px) {
-  .card-slot { --cardw: 176px; }
-  .cards-out { gap: 14px; }
-  .cards-tip { margin: 6px 4px 10px; }
+/* ---------- 16. Cards view on screen: column count by viewport width (print layout is untouched) ---------- */
+@media screen and (min-width: 640px)  { .cards-out { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media screen and (min-width: 1000px) { .cards-out { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media screen and (min-width: 1500px) { .cards-out { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* Short screens (e.g. 1366×768 laptop): tighten the vertical spacing above the cards so a full row of large cards is visible */
+@media screen and (max-height: 860px) {
+  .app-header { padding-top: 8px; padding-bottom: 8px; }
+  body[data-view="cards"] main { padding-top: 12px; }
+  .cards-toolbar { padding-top: 10px; padding-bottom: 10px; }
+  .cards-tip { display: none; }
 }
