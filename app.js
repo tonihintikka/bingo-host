@@ -54,6 +54,10 @@
       card: 'Card', cardId: 'ID', free: 'FREE', bingoBadge: 'BINGO!',
       hostAlt: 'Nerdy bingo host wearing a TIETO cap',
       allCalled: 'All 75 numbers have been called!', gameOver: 'All numbers called', noFiVoice: 'No Finnish voice found on this device – using the default voice.',
+      noSvVoice: 'No Swedish voice found on this device – using the default voice.',
+      kCharacter: 'Click the portrait to switch Host / Hostess',
+      character: 'Character', charHost: 'Host', charHostess: 'Hostess', switchCharacter: 'Click to switch character',
+      hostessAlt: 'Pubiruusu bingo hostess wearing a TIETO cap',
       noSpeech: 'Speech is not supported in this browser.', newGameDone: 'New game started', cardsMade: 'cards generated', cardsCleared: 'Cards cleared',
       noCards: 'Generate some cards first.'
     },
@@ -75,16 +79,24 @@
       card: 'Kortti', cardId: 'Tunnus', free: 'VAPAA', bingoBadge: 'BINGO!',
       hostAlt: 'Nörtti bingojuontaja TIETO-lippalakki päässä',
       allCalled: 'Kaikki 75 numeroa on kutsuttu!', gameOver: 'Kaikki numerot kutsuttu', noFiVoice: 'Laitteelta ei löytynyt suomenkielistä ääntä – käytetään oletusääntä.',
+      noSvVoice: 'Laitteelta ei löytynyt ruotsinkielistä ääntä – käytetään oletusääntä.',
+      kCharacter: 'Vaihda isäntä / emäntä klikkaamalla muotokuvaa',
+      character: 'Hahmo', charHost: 'Isäntä', charHostess: 'Emäntä', switchCharacter: 'Vaihda hahmoa klikkaamalla',
+      hostessAlt: 'Pubiruusu-bingoemäntä TIETO-lippalakki päässä',
       noSpeech: 'Selain ei tue puhesyntetisaattoria.', newGameDone: 'Uusi peli aloitettu', cardsMade: 'korttia luotu', cardsCleared: 'Kortit tyhjennetty',
       noCards: 'Luo ensin kortteja.'
     }
   };
-  const t = key => (I18N[state.lang] && I18N[state.lang][key]) || I18N.en[key] || key;
+  // 'fisv' (Finnish + Swedish calls) uses the Finnish UI labels
+  const uiLang = () => (state.lang === 'fisv' ? 'fi' : state.lang);
+  const t = key => (I18N[uiLang()] && I18N[uiLang()][key]) || I18N.en[key] || key;
+  const LANGS = ['en', 'fi', 'fisv'];
 
   /* ---------- 3. State (persisted to localStorage) ---------- */
   const state = {
+    character: 'host', // portrait: 'host' (nerdy host) | 'hostess' (pubiruusu hostess)
     called: [],        // numbers in the order they were called
-    lang: 'en',        // UI + voice language: 'en' | 'fi'
+    lang: 'en',        // UI + voice language: 'en' | 'fi' | 'fisv'
     voice: true,       // speak calls
     sound: true,       // sound effects
     interval: 6,       // auto mode seconds (3–15)
@@ -101,7 +113,8 @@
       if (!raw || typeof raw !== 'object') return;
       const seen = new Set();
       state.called = (Array.isArray(raw.called) ? raw.called : []).filter(n => Number.isInteger(n) && n >= 1 && n <= MAX_NUMBER && !seen.has(n) && seen.add(n));
-      if (raw.lang === 'en' || raw.lang === 'fi') state.lang = raw.lang;
+      if (LANGS.includes(raw.lang)) state.lang = raw.lang;
+      if (raw.character === 'host' || raw.character === 'hostess') state.character = raw.character;
       if (typeof raw.voice === 'boolean') state.voice = raw.voice;
       if (typeof raw.sound === 'boolean') state.sound = raw.sound;
       if (Number.isFinite(raw.interval)) state.interval = clamp(Math.round(raw.interval), 3, 15);
@@ -139,19 +152,45 @@
     if (n < 20) return FI_ONES[n - 10] + 'toista';
     return FI_ONES[Math.floor(n / 10)] + 'kymmentä' + FI_ONES[n % 10];
   }
+  const SV_ONES = ['', 'ett', 'två', 'tre', 'fyra', 'fem', 'sex', 'sju', 'åtta', 'nio'];
+  const SV_TEENS = ['tio', 'elva', 'tolv', 'tretton', 'fjorton', 'femton', 'sexton', 'sjutton', 'arton', 'nitton'];
+  const SV_TENS = ['', '', 'tjugo', 'trettio', 'fyrtio', 'femtio', 'sextio', 'sjuttio'];
+  /** Swedish number words for 1–99, written as one word: 21 tjugoett, 42 fyrtiotvå, 75 sjuttiofem. */
+  function svNumber(n) {
+    if (n < 10) return SV_ONES[n];
+    if (n < 20) return SV_TEENS[n - 10];
+    return SV_TENS[Math.floor(n / 10)] + SV_ONES[n % 10];
+  }
+  // How the letters are pronounced by a sv-SE voice
+  const SV_LETTERS = { B: 'be', I: 'i', N: 'en', G: 'ge', O: 'o' };
+
   // How the letters are pronounced by a fi-FI voice
   const FI_LETTERS = { B: 'bee', I: 'ii', N: 'än', G: 'gee', O: 'oo' };
 
-  const spokenText = n => state.lang === 'fi'
-    ? `${FI_LETTERS[letterOf(n)]}, ${fiNumber(n)}`
-    : `${letterOf(n)}, ${enNumber(n)}`;
-  /** Caption shown on screen: real letter + number word, e.g. "G, viisikymmentäkaksi". */
-  const captionText = n => `${letterOf(n)}, ${state.lang === 'fi' ? fiNumber(n) : enNumber(n)}`;
+  const fiCall = n => `${FI_LETTERS[letterOf(n)]}, ${fiNumber(n)}`;
+  const enCall = n => `${letterOf(n)}, ${enNumber(n)}`;
+  const svCall = n => `${SV_LETTERS[letterOf(n)]}, ${svNumber(n)}`;
+  /** The list of utterances for one call in the current language mode: [{ text, tag }]. */
+  function callSequence(n) {
+    if (state.lang === 'fisv') return [
+      { text: fiCall(n), tag: 'fi-FI' },
+      { text: 'Samma på svenska', tag: 'sv-SE' },
+      { text: svCall(n), tag: 'sv-SE' }
+    ];
+    if (state.lang === 'fi') return [{ text: fiCall(n), tag: 'fi-FI' }];
+    return [{ text: enCall(n), tag: 'en-US' }];
+  }
+  const spokenText = n => callSequence(n).map(p => p.text).join(' ');
+  /** Caption shown on screen: real letter + number word, e.g. "G, viisikymmentäkaksi"; bilingual: "B, kolmetoista · B, tretton". */
+  const captionText = n => {
+    const L = letterOf(n);
+    if (state.lang === 'fisv') return `${L}, ${fiNumber(n)} · ${L}, ${svNumber(n)}`;
+    return `${L}, ${state.lang === 'fi' ? fiNumber(n) : enNumber(n)}`;
+  };
 
   /* ---------- 5. Speech + talking host ---------- */
   const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
   let voices = [];
-  let warnedNoFi = false;
   if (synth) {
     const loadVoices = () => { voices = synth.getVoices(); };
     loadVoices();
@@ -162,15 +201,72 @@
     const want = tag.toLowerCase();
     const norm = v => v.lang.toLowerCase().replace('_', '-');
     const pool = voices.filter(v => norm(v) === want).concat(voices.filter(v => norm(v).startsWith(want.slice(0, 2))));
-    return pool.find(v => v.localService) || pool[0] || null;   // exact matches first, then same language
+    return bestOf(pool);
+  }
+
+  // Voice names that usually indicate a female voice (used when the hostess is selected)
+  const FEMALE_VOICE = /female|\bwoman\b|satu|alva|klara|noora|elin|hillevi|samantha|karen|moira|tessa|fiona|serena|zira|susan|linda|heera/i;
+  /** Choose from candidate voices (best language match first): female-sounding names when the hostess is on, then local voices, then the first. */
+  function bestOf(pool) {
+    if (!pool.length) return null;
+    if (state.character === 'hostess') {
+      const female = pool.filter(v => FEMALE_VOICE.test(v.name));
+      if (female.length) return female.find(v => v.localService) || female[0];
+    }
+    return pool.find(v => v.localService) || pool[0];
   }
 
   // --- The nerdy host: two stacked images, toggled to fake lip-sync ---
   const hostFrame = $('#host-frame');
   // Both portraits are embedded data URIs (assets/host-images.js); assigning them up front means they are decoded before the first call.
   const HOST_IMG = window.HOST_IMG || {};
-  $('#host-img-closed').src = HOST_IMG.closed || '';
-  $('#host-img-open').src = HOST_IMG.open || '';
+  // Preload all six portraits (two characters × mouth closed/open, plus the hostess's wink pair) so swapping never flickers.
+  const portraitSrc = {
+    host:        { closed: HOST_IMG.host && HOST_IMG.host.closed, open: HOST_IMG.host && HOST_IMG.host.open },
+    hostess:     { closed: HOST_IMG.hostess && HOST_IMG.hostess.closed, open: HOST_IMG.hostess && HOST_IMG.hostess.open },
+    hostessWink: { closed: HOST_IMG.hostessWink && HOST_IMG.hostessWink.closed, open: HOST_IMG.hostessWink && HOST_IMG.hostessWink.open }
+  };
+  const preloaded = Object.values(portraitSrc).flatMap(p => [p.closed, p.open]).filter(Boolean).map(src => { const im = new Image(); im.src = src; return im; });
+  const imgClosed = $('#host-img-closed'), imgOpen = $('#host-img-open');
+  const imgWinkClosed = $('#host-img-wink-closed'), imgWinkOpen = $('#host-img-wink-open');
+
+  /** Put the selected character's images into the portrait layers. */
+  function applyCharacter() {
+    const normal = portraitSrc[state.character] || portraitSrc.host;
+    imgClosed.src = normal.closed || ''; imgOpen.src = normal.open || '';
+    const wink = portraitSrc.hostessWink;
+    imgWinkClosed.src = wink.closed || ''; imgWinkOpen.src = wink.open || '';
+    hostFrame.dataset.character = state.character;
+    $$('.char-switch .seg-btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.char === state.character)));
+    imgClosed.alt = t(state.character === 'hostess' ? 'hostessAlt' : 'hostAlt');
+  }
+  function setCharacter(c) {
+    if (c !== 'host' && c !== 'hostess') return;
+    state.character = c; save();
+    endWink();
+    applyCharacter();
+    scheduleIdleWink();
+  }
+  const toggleCharacter = () => setCharacter(state.character === 'host' ? 'hostess' : 'host');
+
+  // --- Occasional wink (hostess only): 600–900 ms, after a call finishes or randomly every 15–30 s while idle ---
+  let winkEndTimer = null, idleWinkTimer = null;
+  const isWinking = () => hostFrame.classList.contains('winking');
+  function startWink(ms = 600 + Math.random() * 300) {
+    if (state.character !== 'hostess') return;
+    hostFrame.classList.add('winking');
+    clearTimeout(winkEndTimer);
+    winkEndTimer = setTimeout(endWink, ms);
+  }
+  function endWink() {
+    clearTimeout(winkEndTimer);
+    hostFrame.classList.remove('winking');
+  }
+  function scheduleIdleWink() {
+    clearTimeout(idleWinkTimer);
+    if (state.character !== 'hostess') return;
+    idleWinkTimer = setTimeout(() => { if (!speaking) startWink(); scheduleIdleWink(); }, 15000 + Math.random() * 15000);
+  }
   let mouthOpen = false, mouthTimer = null, talkToken = 0, watchdog = null;
 
   function setMouth(open) {
@@ -186,8 +282,6 @@
     hostFrame.classList.add('talking');
     setMouth(true);
     flipLoop();
-    clearTimeout(watchdog);
-    watchdog = setTimeout(() => stopTalking(token), 9000);  // safety net if onend never fires
   }
   function stopTalking(token) {
     if (token !== undefined && token !== talkToken) return;
@@ -195,37 +289,90 @@
     hostFrame.classList.remove('talking');
     setMouth(false);
   }
-  /** Mouth flaps for ~1.2 s – used when there is no speech (voice off / unsupported / no voices). */
-  function fakeTalk(token) {
-    startTalking(token);
-    clearTimeout(watchdog);
-    watchdog = setTimeout(() => stopTalking(token), 1200);
-  }
 
-  /** Speak a call (if voice is on) while animating the host. Must be triggered from a user gesture the first time. */
+  /** Pick a Swedish voice: Finland-Swedish (sv-FI) first, then sv-SE, then any Swedish voice. */
+  function pickSwedishVoice() {
+    const norm = v => v.lang.toLowerCase().replace('_', '-');
+    for (const want of ['sv-fi', 'sv-se', 'sv']) {
+      const pool = voices.filter(v => norm(v) === want || (want === 'sv' && norm(v).startsWith('sv')));
+      if (pool.length) return bestOf(pool);
+    }
+    return null;
+  }
+  const warned = { fi: false, sv: false };
+
+  // --- Speaking state: true from the start of a call's announcement until its last utterance (or fake-talk) ends ---
+  let speaking = false;
+  function setSpeaking(on) {
+    if (speaking && !on) autoStart = performance.now();   // auto mode: the interval counts from the moment the host stops talking
+    speaking = on;
+  }
+  /** Expected maximum duration of an utterance, for the watchdog that unsticks things if the engine never reports the end. */
+  const speechTimeout = text => 4000 + text.length * 150;
+
+  /**
+   * Announce a call (if voice is on) while animating the host: one utterance for EN/FI, or the three-part
+   * Finnish → "Samma på svenska" → Swedish sequence in FI+SV mode. Must be triggered from a user gesture the first time.
+   * cancel() is called once up front; all parts are then queued back to back so they play in order.
+   */
   function announce(n) {
     const token = ++talkToken;
     if (synth) synth.cancel();
-    if (!state.voice || !synth) { fakeTalk(token); return; }
+    setSpeaking(true);
+    if (!state.voice || !synth) {
+      startTalking(token);
+      armTalkEnd(token, state.lang === 'fisv' ? 2600 : 1200);   // bilingual calls get a longer mouth animation
+      return;
+    }
 
-    const tag = state.lang === 'fi' ? 'fi-FI' : 'en-US';
-    const u = new SpeechSynthesisUtterance(spokenText(n));
-    u.lang = tag;
-    u.rate = state.lang === 'fi' ? 0.9 : 0.92;
-    u.pitch = 1.05;
-    const v = pickVoice(tag);
-    if (v) u.voice = v;
-    else if (state.lang === 'fi' && voices.length && !warnedNoFi) { warnedNoFi = true; toast(t('noFiVoice')); }
+    const parts = callSequence(n);
+    let started = false, ended = 0;
+    const queue = [];
+    parts.forEach((part, i) => {
+      const u = new SpeechSynthesisUtterance(part.text);
+      u.lang = part.tag;
+      u.rate = part.tag === 'en-US' ? 0.92 : 0.9;
+      u.pitch = 1.05;
+      const isSv = part.tag.startsWith('sv');
+      const v = isSv ? pickSwedishVoice() : pickVoice(part.tag);
+      if (v) u.voice = v;
+      else if (voices.length && part.tag !== 'en-US') {
+        const key = isSv ? 'sv' : 'fi';
+        if (!warned[key]) { warned[key] = true; toast(t(isSv ? 'noSvVoice' : 'noFiVoice')); }
+      }
 
-    let started = false;
-    u.onstart = () => { started = true; startTalking(token); };
-    u.onboundary = () => {                       // flip on word boundaries where supported
-      if (token !== talkToken) return;
-      setMouth(!mouthOpen); flipLoop();
-    };
-    u.onend = u.onerror = () => stopTalking(token);
-    setTimeout(() => synth.speak(u), 60);        // tiny delay lets cancel() settle (Chrome quirk)
-    setTimeout(() => { if (!started && token === talkToken) fakeTalk(token); }, 1000);  // engine silent? still animate
+      u.onstart = () => {
+        if (token !== talkToken) return;
+        started = true;
+        startTalking(token);
+        armTalkEnd(token, parts.slice(i).reduce((sum, p) => sum + speechTimeout(p.text), 0));
+      };
+      u.onboundary = () => {                       // flip on word boundaries where supported
+        if (token !== talkToken) return;
+        setMouth(!mouthOpen); flipLoop();
+      };
+      u.onend = u.onerror = () => {
+        if (token !== talkToken) return;
+        ended++;
+        if (ended >= parts.length) finishTalking(token);   // only the last part ends the talking animation
+      };
+      queue.push(u);
+    });
+    // Chrome drops utterances queued right after cancel(), so queue them a moment later – in order, back to back.
+    setTimeout(() => { if (token === talkToken) queue.forEach(u => synth.speak(u)); }, 60);
+    setTimeout(() => { if (!started && token === talkToken) { startTalking(token); armTalkEnd(token, state.lang === 'fisv' ? 2600 : 1200); } }, 1000);  // engine silent? still animate
+  }
+  function armTalkEnd(token, ms) {
+    clearTimeout(watchdog);
+    watchdog = setTimeout(() => finishTalking(token), ms);
+  }
+  /** Stop the mouth animation and mark the host as done speaking. */
+  function finishTalking(token) {
+    if (token !== undefined && token !== talkToken) return;
+    const wasSpeaking = speaking && hostFrame.classList.contains('talking');
+    stopTalking(token);
+    setSpeaking(false);
+    if (wasSpeaking && token !== undefined && Math.random() < 0.5) startWink();   // occasional wink right after a call
   }
 
   /* ---------- 6. Sound effects (WebAudio, created lazily after a user gesture) ---------- */
@@ -284,14 +431,13 @@
   }
 
   function applyI18n() {
-    document.documentElement.lang = state.lang;
+    document.documentElement.lang = uiLang();
     $$('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
     $$('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
     $$('[data-i18n-aria]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
-    $$('.seg-btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === state.lang)));
-    $('#host-img-closed').alt = t('hostAlt');
+    $$('.seg-btn[data-lang]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === state.lang)));
     els.autoLabel.textContent = autoOn ? t('autoStop') : t('auto');
-    document.title = state.lang === 'fi' ? 'Bingo-juontaja – neon-bingokone ja korttien tulostus' : 'Bingo Host – neon bingo caller & card printer';
+    document.title = uiLang() === 'fi' ? 'Bingo-juontaja – neon-bingokone ja korttien tulostus' : 'Bingo Host – neon bingo caller & card printer';
   }
 
   function setGlow(letter) {
@@ -306,6 +452,7 @@
       ball.className = 'ball idle'; els.ballLetter.textContent = '?'; els.ballNum.textContent = '';
       els.caption.dataset.i18n = 'ready'; els.hint.dataset.i18n = 'readyHint';
       els.caption.textContent = t('ready'); els.hint.textContent = t('readyHint');
+      els.caption.classList.remove('duo');
       els.stage.dataset.letter = ''; setGlow(null);
       els.prev.innerHTML = '';
       return;
@@ -314,6 +461,7 @@
     delete els.caption.dataset.i18n; delete els.hint.dataset.i18n;
     els.ballLetter.textContent = L; els.ballNum.textContent = n;
     els.caption.textContent = captionText(n);
+    els.caption.classList.toggle('duo', state.lang === 'fisv');
     els.hint.textContent = state.called.length >= MAX_NUMBER ? t('allCalled') : '';
     els.stage.dataset.letter = L; setGlow(L);
     ball.className = `ball l-${L}`;
@@ -405,8 +553,7 @@
     save();
     renderCurrent(true); renderBoard(); renderHistory(); renderStats(); renderCards();
     chime(letterOf(n));
-    announce(n);
-    autoStart = performance.now();                           // restart the auto countdown after every call
+    announce(n);                                             // the auto countdown restarts when the announcement ends (see setSpeaking)
     if (state.called.length >= MAX_NUMBER) stopAuto();
     return n;
   }
@@ -420,7 +567,7 @@
 
   function newGame() {
     stopAuto();
-    talkToken++; if (synth) synth.cancel(); stopTalking();
+    talkToken++; if (synth) synth.cancel(); finishTalking();
     state.called = [];
     save();
     renderCurrent(false); renderBoard(); renderHistory(); renderStats(); renderCards();
@@ -450,6 +597,11 @@
     renderControls();
   }
   function autoTick() {
+    if (speaking) {                                          // host still announcing: hold the countdown (and never cut the speech off)
+      autoStart = performance.now();
+      els.autobar.style.setProperty('--p', 0);
+      return;
+    }
     const elapsed = performance.now() - autoStart;
     const total = state.interval * 1000;
     els.autobar.style.setProperty('--p', Math.min(1, elapsed / total).toFixed(3));
@@ -510,10 +662,10 @@
       }
     }
     const bingo = cardHasBingo(card, called);
-    return `<article class="card${state.highlight ? ' hl' : ''}${bingo ? ' bingo' : ''}">
+    return `<div class="card-slot"><article class="card${state.highlight ? ' hl' : ''}${bingo ? ' bingo' : ''}">
       <div class="badge">${t('bingoBadge')}</div>
       <div class="card-head"><span>${t('card')} <b>${String(idx + 1).padStart(2, '0')}</b></span><span>${t('cardId')} ${card.id}</span></div>
-      <div class="card-grid">${head}${cells}</div></article>`;
+      <div class="card-grid">${head}${cells}</div></article></div>`;
   }
 
   function renderCards() {
@@ -532,13 +684,13 @@
 
   /* ---------- 11. UI wiring ---------- */
   function setLang(lang) {
-    state.lang = lang; save(); warnedNoFi = false;
+    state.lang = lang; save(); warned.fi = warned.sv = false;
     applyI18n(); renderCurrent(false); renderCards();
   }
   function setView(v) { state.view = v; save(); renderView(); window.scrollTo(0, 0); }
   function toggleVoice() {
     state.voice = !state.voice; save(); renderControls();
-    if (!state.voice && synth) { talkToken++; synth.cancel(); stopTalking(); }
+    if (!state.voice && synth) { talkToken++; synth.cancel(); finishTalking(); }
     if (state.voice && !synth) toast(t('noSpeech'));
   }
   function toggleSound() { state.sound = !state.sound; save(); renderControls(); if (state.sound) chime('B'); }
@@ -553,7 +705,10 @@
 
   // Header + tabs
   $$('.tab').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
-  $$('.seg-btn').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
+  $$('.seg-btn[data-lang]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
+  $$('.char-switch .seg-btn').forEach(b => b.addEventListener('click', () => setCharacter(b.dataset.char)));
+  hostFrame.addEventListener('click', toggleCharacter);
+  hostFrame.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggleCharacter(); } });
   $('#btn-help').addEventListener('click', () => $('#dlg-help').showModal());
   // Control bar
   els.btnNext.addEventListener('click', () => { ensureAudio(); callNext(); });
@@ -593,7 +748,7 @@
       case 'r': hostOnly(repeatCall); break;
       case 'v': toggleVoice(); break;
       case 's': toggleSound(); break;
-      case 'l': setLang(state.lang === 'en' ? 'fi' : 'en'); break;
+      case 'l': setLang(LANGS[(LANGS.indexOf(state.lang) + 1) % LANGS.length]); break;
       case 'f': toggleFullscreen(); break;
       case 'h': setView('host'); break;
       case 'c': setView('cards'); break;
@@ -606,8 +761,10 @@
 
   /* ---------- Boot ---------- */
   loadState();
+  applyCharacter();
+  scheduleIdleWink();
   buildBoard();
   renderAll();
   // expose a tiny read-only hook for automated tests
-  window.__bingo = { state, fiNumber, enNumber, spokenText };
+  window.__bingo = { state, fiNumber, enNumber, svNumber, spokenText, callSequence, isSpeaking: () => speaking, isWinking, startWink, endWink };
 })();

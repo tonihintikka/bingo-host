@@ -35,6 +35,7 @@
       <div class="seg" role="group" aria-label="Language" data-i18n-aria="language">
         <button type="button" class="seg-btn" data-lang="en" aria-pressed="true">EN</button>
         <button type="button" class="seg-btn" data-lang="fi" aria-pressed="false">FI</button>
+        <button type="button" class="seg-btn" data-lang="fisv" aria-pressed="false" title="Suomi + svenska">FI+SV</button>
       </div>
       <button class="icon-btn" id="btn-help" type="button" data-i18n-title="help" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></svg>
@@ -55,10 +56,18 @@
         <div class="stage-main">
         <!-- Nerdy host: two aligned images, swapped while a call is being spoken -->
         <figure class="host-char" id="host-char">
-          <div class="host-frame" id="host-frame">
+          <div class="host-frame" id="host-frame" role="button" tabindex="0" data-i18n-title="switchCharacter" title="Click to switch character">
+            <!-- Normal pair (both eyes open for the hostess). The open-mouth image is stacked on top and faded in while talking. -->
             <img id="host-img-closed" class="mouth-closed" width="512" height="512" alt="Nerdy bingo host wearing a TIETO cap" decoding="async">
             <img id="host-img-open" class="mouth-open" width="512" height="512" alt="" aria-hidden="true" decoding="async">
+            <!-- Winking pair of the hostess (occasional effect) -->
+            <img id="host-img-wink-closed" class="mouth-closed wink" width="512" height="512" alt="" aria-hidden="true" decoding="async">
+            <img id="host-img-wink-open" class="mouth-open wink" width="512" height="512" alt="" aria-hidden="true" decoding="async">
           </div>
+          <figcaption class="char-switch seg" role="group" aria-label="Character" data-i18n-aria="character">
+            <button type="button" class="seg-btn" data-char="host" aria-pressed="true" data-i18n="charHost">Host</button>
+            <button type="button" class="seg-btn" data-char="hostess" aria-pressed="false" data-i18n="charHostess">Hostess</button>
+          </figcaption>
         </figure>
         <div class="ball-wrap">
           <div class="ripple" id="ripple" aria-hidden="true"></div>
@@ -197,6 +206,7 @@
         <dt><kbd>H</kbd> <kbd>C</kbd></dt><dd data-i18n="kViews">Host view / Cards view</dd>
         <dt><kbd>N</kbd></dt><dd data-i18n="kNew">New game (asks to confirm)</dd>
         <dt><kbd>?</kbd></dt><dd data-i18n="kHelp">Show this help</dd>
+        <dt></dt><dd data-i18n="kCharacter">Click the portrait to switch Host / Hostess</dd>
       </dl>
       <div class="dlg-actions"><button class="btn primary" value="close" data-i18n="close">Close</button></div>
     </form>
